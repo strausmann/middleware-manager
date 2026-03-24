@@ -18,14 +18,29 @@ Middleware Manager edits plugin entries inside your Traefik static config. Keep 
 ## What MM manages vs. what it reads
 
 - **Reads**: routers/services/middlewares from the active data source (Pangolin or Traefik API).
-- **Writes**: Creates an overrides api (middlewares, router attachments, custom services, mTLS plugin middlewares).
+- **Writes**: Serves dynamic configuration via its built-in HTTP API proxy that Traefik polls (default mode), or optionally writes YAML override files to disk.
 - **Static edits**: Adds/removes `experimental.plugins.*` blocks when installing/removing plugins.
+
+## Config delivery modes
+
+By default, Middleware Manager operates in **API-Proxy mode**. Traefik uses its HTTP provider to poll the MM endpoint (`/api/v1/traefik-config`) for dynamic configuration. No files are written to disk in this mode.
+
+If you need file-based configuration (e.g., for debugging or environments where the HTTP provider is not available), set `ENABLE_FILE_CONFIG=true`. This enables the **File-Provider mode**, which writes override YAML files into the directory specified by `TRAEFIK_CONF_DIR` (default `/conf`).
+
+| Mode | Default? | Env opt-in | How it works |
+|---|---|---|---|
+| API-Proxy | Yes | _(active unless file mode enabled)_ | Traefik HTTP provider polls MM at `/api/v1/traefik-config` |
+| File-Provider | No | `ENABLE_FILE_CONFIG=true` | MM writes `resource-overrides.yml` to `TRAEFIK_CONF_DIR` |
+
+<Callout type="info" title="Both modes can coexist">
+Enabling file config does not disable the API proxy. Both can run simultaneously, but in most setups only one delivery method should be configured in Traefik to avoid duplicate rules.
+</Callout>
 
 ## Key flows
 
 <Tabs items={['Middlewares', 'Services', 'mTLS', 'Plugins']}>
   <Tab value="Middlewares">
-    Stored in DB → emitted into `/conf` only when assigned to a resource. Priorities are preserved.
+    Stored in DB and served via the config proxy (or written to disk in file mode) only when assigned to a resource. Priorities are preserved.
   </Tab>
   <Tab value="Services">
     Custom services stored in DB; emitted into HTTP/TCP sections based on server addresses.
@@ -39,5 +54,5 @@ Middleware Manager edits plugin entries inside your Traefik static config. Keep 
 </Tabs>
 
 <div className="mt-6 rounded-xl border border-dashed border-white/15 bg-white/5 p-4 text-sm text-white/70">
-  Screenshot placeholder — config paths / file-provider output example.
+  Screenshot placeholder — config delivery mode diagram.
 </div>
